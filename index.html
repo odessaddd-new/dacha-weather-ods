@@ -2,10 +2,12 @@
 <html lang="uk">
 <!--
   ============================================================================================
-  «Погода на дачі» — сторінка мініапліковації Telegram (GitHub Pages)
-  ВЕРСІЯ СТОРІНКИ: 1.11.0 (31.10.2026) — показується внизу сторінки («Версія сторінки …»)
+  «Погода на дачі» — сторінка міні-аплікації Telegram (GitHub Pages)
+  ВЕРСІЯ СТОРІНКИ: 1.14.0 (11.12.2026) — показується внизу сторінки («Версія сторінки …»)
   ============================================================================================
   Що змінилось:
+    1.14.0 Ручне перемикання теми (☀️/🌙) у правому верхньому куті, у рядку «Оновлено …»; вибір запам'ятовується на пристрої, без вибору — тема Telegram
+    1.13.0 Кнопка «Додати на головний екран» під «Надіслати мені погоду» (Telegram.WebApp.addToHomeScreen; показується лише там, де Telegram це підтримує і ярлика ще немає)
     1.5.1  Крупніші значення у блоці «зараз» (температура 54 px, інші 28 px); підписи і підписи осей графіків темніші й більші (раніше сірі та дрібні).
     1.5.0  Лічильник відкриттів: при запуску сторінка надсилає в сервіс «відкрито» (без видимих змін для людини); власник раз на тиждень отримує зведення.
     1.4.0  Тиск розфарбовано як у звітах (🟡 <755, 🟢 755–765, 🔴 >765 мм); температура змінює колір на 0 °C (синя — мінус, помаранчева — плюс).
@@ -62,6 +64,12 @@
   @media (prefers-color-scheme: dark) {
     :root { --bg: var(--tg-theme-bg-color, #17212b); --card: var(--tg-theme-secondary-bg-color, #1f2c3a); --text: var(--tg-theme-text-color, #e8eef4); --hint: var(--tg-theme-hint-color, #8fa1b3); --label: #b9c7d5; --axis: #c8d4e0; }
   }
+  /* ручний вибір теми (кнопка ☀️/🌙): має перевагу над темою Telegram */
+  html[data-theme="dark"] { color-scheme: dark; --bg: #17212b; --card: #1f2c3a; --text: #e8eef4; --hint: #8fa1b3; --label: #b9c7d5; --axis: #c8d4e0; --grid: rgba(160, 180, 200, .25); }
+  html[data-theme="light"] { color-scheme: light; --bg: #ffffff; --card: #f1f4f8; --text: #14212e; --hint: #6b7c8c; --label: #44566a; --axis: #3b4b5b; --grid: rgba(120, 140, 160, .25); }
+  .subrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 14px; }
+  .subrow .sub { margin: 0; min-width: 0; }
+  #theme { flex: none; border: 0; background: var(--card); color: var(--text); width: 38px; height: 38px; border-radius: 10px; font-size: 18px; line-height: 1; cursor: pointer; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
@@ -81,6 +89,7 @@
   button.cta { width: 100%; margin: 14px 0 6px; padding: 14px 16px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 600;
     background: var(--accent); color: var(--accent-text); cursor: pointer; }
   button.cta:disabled { opacity: .55; cursor: default; }
+  button.cta2 { width: 100%; margin: 0 0 6px; padding: 11px 16px; border: 0; border-radius: 14px; font-size: 15px; font-weight: 600; background: var(--card); color: var(--accent); cursor: pointer; }
   .note { color: var(--label); font-size: 14px; min-height: 18px; }
   .note.ok { color: var(--ok); } .note.err { color: var(--bad); }
   /* один рядок: ‹  Сьогодні, дата  ›  ····  [7 діб] */
@@ -134,7 +143,7 @@
 </head>
 <body>
 <main>
-  <div class="sub" id="updated">Завантаження…</div>
+  <div class="subrow"><div class="sub" id="updated">Завантаження…</div><button id="theme" type="button" aria-label="Змінити тему"></button></div>
 
   <section class="now" id="now" hidden>
     <div class="big"><div class="v" id="n-temp">—</div><div class="l">температура</div></div>
@@ -147,6 +156,7 @@
 
   <button class="cta" id="send" disabled>📩 Надіслати мені погоду</button>
   <div class="note" id="note"></div>
+  <button class="cta2" id="home" hidden>📌 Додати на головний екран</button>
 
   <div class="daynav" id="daynav">
     <button class="arr" id="dprev" aria-label="Попередній день">‹</button>
@@ -171,7 +181,7 @@
     </div>
   </details>
 
-  <footer id="foot"><span class="ver" id="ver">Версія сторінки 1.11.0 (31.10.2026)</span><br>Дані з метеостанції дачі. Знімок оновлюється приблизно раз на 15 хвилин.</footer>
+  <footer id="foot"><span class="ver" id="ver">Версія сторінки 1.14.0 (11.12.2026)</span><br>Дані з метеостанції дачі. Знімок оновлюється приблизно раз на 15 хвилин.</footer>
 </main>
 <div class="tip" id="tip"></div>
 
@@ -181,7 +191,7 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
 
 // Версія сторінки (показується внизу; допомагає зрозуміти, чи завантажилась нова версія після оновлення на GitHub).
-const PAGE_VERSION = "1.11.0 (31.10.2026)";
+const PAGE_VERSION = "1.14.0 (11.12.2026)";
 const verEl = document.getElementById("ver"); if (verEl) verEl.textContent = "Версія сторінки " + PAGE_VERSION;
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -284,8 +294,8 @@ async function load() {
   } catch (e) {
     if (my !== loadSeq) return;
     const why = {
-      auth: "Відкрийте мініапплікацію з Telegram (за посиланням із каналу або від бота): у браузері дані не показуються.",
-      not_member: "Мініапліковація доступна підписникам каналу «МОЯ ДАЧА Інформканал». Підпишіться на канал і відкрийте її знову."
+      auth: "Відкрийте міні-аплікацію з Telegram (за посиланням із каналу або від бота): у браузері дані не показуються.",
+      not_member: "Міні-аплікація доступна підписникам каналу «МОЯ ДАЧА Інформканал». Підпишіться на канал і відкрийте її знову."
     }[e && e.message];
     if (why) { lockUi(why); return; }     // доступ закрито: лишається тільки пояснення
     // інша помилка: у дужках короткий код (якщо є) — він допоможе зрозуміти причину
@@ -712,8 +722,8 @@ function updateButton() {
   b.disabled = !(inTg && ready) || locked;
   if (!inTg) setNote("Щоб отримати погоду в чат, відкрийте цю сторінку з Telegram. Якщо ви вже в Telegram, а кнопка недоступна — Telegram не передав дані користувача (діагностика: initData порожній).", "");
   else if (!locked && !$("note").textContent) setNote(showName
-    ? ""
-    : "", "");
+    ? "Адміністратор каналу побачить ваше ім'я та нік у Telegram, коли ви відкриваєте застосунок або надсилаєте запит."
+    : "Адміністратор каналу побачить, що хтось відкрив застосунок або надіслав запит (без імені).", "");
 }
 
 // sendRequest(retry): надсилає запит у Apps Script (action=send) з підписаними даними Telegram (initData);
@@ -737,12 +747,12 @@ async function sendRequest(retry) {
       });
       return;
     }
-    if (j.error === "not_member") { lockUi("Погода доступна підписникам каналу"); return; }
+    if (j.error === "not_member") { lockUi("Погода доступна підписникам каналу «МОЯ ДАЧА Інформканал». Підпишіться на канал і відкрийте застосунок знову."); return; }
     const msg = {
       rate: "Занадто часто: повторіть через " + Math.ceil((j.wait || 600) / 60) + " хв.",
       no_data: "Даних ще немає. Спробуйте трохи пізніше.",
-      auth: "Не вдалося підтвердити",
-      not_member: "Погода доступна підписникам каналу»",
+      auth: "Не вдалося підтвердити, що це ви. Закрийте і відкрийте застосунок знову.",
+      not_member: "Погода доступна підписникам каналу «МОЯ ДАЧА Інформканал». Підпишіться на канал і відкрийте застосунок знову.",
       no_write_access: "Бот не може написати вам у чат: дозвольте повідомлення від бота або натисніть «Start» у чаті з ботом.",
       telegram: "Telegram тимчасово не прийняв повідомлення. Спробуйте пізніше."
     }[j.error] || "Не вдалося надіслати. Спробуйте пізніше.";
@@ -754,6 +764,44 @@ async function sendRequest(retry) {
 }
 
 $("send").addEventListener("click", () => sendRequest(false));
+
+// ===== РУЧНЕ ПЕРЕМИКАННЯ ТЕМИ (☀️/🌙) =====
+// Без вибору — тема Telegram. Натискання перемикає на протилежну до поточної; вибір зберігається на цьому пристрої (якщо сховище доступне).
+(function () {
+  const btn = document.getElementById("theme");
+  if (!btn) return;
+  const root = document.documentElement;
+  const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function systemDark() {
+    if (tg && tg.colorScheme) return tg.colorScheme === "dark";
+    return !!(mq && mq.matches);
+  }
+  function current() { return root.getAttribute("data-theme") || (systemDark() ? "dark" : "light"); }
+  function paint() { btn.textContent = current() === "dark" ? "☀️" : "🌙"; btn.title = current() === "dark" ? "Світла тема" : "Темна тема"; }
+  let saved = null;
+  try { saved = localStorage.getItem("wx_theme"); } catch (e) { /* сховище недоступне */ }
+  if (saved === "dark" || saved === "light") root.setAttribute("data-theme", saved);
+  paint();
+  btn.addEventListener("click", () => {
+    const next = current() === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("wx_theme", next); } catch (e) { /* не страшно */ }
+    paint();
+  });
+  if (tg && tg.onEvent) tg.onEvent("themeChanged", paint);
+})();
+
+// ===== КНОПКА «Додати на головний екран» =====
+// Показуємо лише коли Telegram це підтримує (Bot API 8.0+) і ярлика ще немає; натискання відкриває системне вікно підтвердження.
+(function () {
+  const hb = document.getElementById("home");
+  if (!hb || !tg || typeof tg.addToHomeScreen !== "function" || typeof tg.checkHomeScreenStatus !== "function") return;
+  try {
+    tg.checkHomeScreenStatus((status) => { if (status === "missed" || status === "unknown") hb.hidden = false; });
+    if (tg.onEvent) tg.onEvent("homeScreenAdded", () => { hb.hidden = true; });
+    hb.addEventListener("click", () => { try { tg.addToHomeScreen(); } catch (e) { /* ігноруємо */ } });
+  } catch (e) { /* стара версія Telegram — кнопку не показуємо */ }
+})();
 // кнопка «7 діб»: перемикач (натиснули — 7 діб, ще раз — повернулись до «Сьогодні»)
 $("wk").addEventListener("click", () => {
   hours = hours > 24 ? 24 : 168;
@@ -791,7 +839,7 @@ $("dnext").addEventListener("click", () => { if (dayOff > 0) { dayOff--; load();
       const j = await api("", { method: "POST", body: JSON.stringify({ action: "announce", mode, date: dateEl.value, from: fromEl.value, to: toEl.value, initData: (tg && tg.initData) || "" }) });
       if (j.ok) say(j.dup ? "Це оголошення вже опубліковано щойно." : mode === "publish" ? "✅ Опубліковано в каналі." : "✅ Надіслано вам у чат з ботом.", "ok");
       else say({
-        not_owner: "Ця дія доступна лише власнику.", auth: "Не вдалося підтвердити",
+        not_owner: "Ця дія доступна лише власнику.", auth: "Не вдалося підтвердити, що це ви. Закрийте і відкрийте застосунок знову.",
         bad_date: "Некоректна дата.", bad_time: "Некоректний час (з має бути раніше за до).",
         no_channel: "У сервісі не задано канал (властивість CHANNEL_ID).",
         telegram: "Telegram не прийняв повідомлення" + (j.detail ? ": " + j.detail : ".")
