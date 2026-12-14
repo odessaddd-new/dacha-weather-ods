@@ -3,9 +3,14 @@
 <!--
   ============================================================================================
   «Погода на дачі» — сторінка міні-аплікації Telegram (GitHub Pages)
-  ВЕРСІЯ СТОРІНКИ: 1.14.0 (11.12.2026) — показується внизу сторінки («Версія сторінки …»)
+  ВЕРСІЯ СТОРІНКИ: 1.15.0 (14.12.2026) — показується внизу сторінки («Версія сторінки …»)
   ============================================================================================
   Що змінилось:
+    1.15.0 Відповідь сервісу {pending:true} (обмежений режим): сторінка лишається на «Завантаження…», нічого не показує й не пише
+    1.14.4 Заголовок доби без поменшення шрифту: «Завтра, 14.12» і підпис «Прогноз. Графік ще НЕ опубліковано» одного розміру, як у рядку «Сьогодні»; якщо не влізає — переноситься на другий рядок
+    1.14.3 Підпис скорочено до «Прогноз. Графік ще НЕ опубліковано», шрифт 13 px (було 10,5): влазить в один рядок і читається краще
+    1.14.2 Підпис у заголовку доби, коли ДТЕК ще не опублікував фактичний графік: «Прогноз. Фактичний графік ще НЕ опубліковано» (дрібніше, в один рядок) замість «Графік НЕ застосовується»
+    1.14.1 Прибрано підказку під кнопкою «Надіслати мені погоду» («Адміністратор каналу побачить ваше ім'я та нік…»)
     1.14.0 Ручне перемикання теми (☀️/🌙) у правому верхньому куті, у рядку «Оновлено …»; вибір запам'ятовується на пристрої, без вибору — тема Telegram
     1.13.0 Кнопка «Додати на головний екран» під «Надіслати мені погоду» (Telegram.WebApp.addToHomeScreen; показується лише там, де Telegram це підтримує і ярлика ще немає)
     1.5.1  Крупніші значення у блоці «зараз» (температура 54 px, інші 28 px); підписи і підписи осей графіків темніші й більші (раніше сірі та дрібні).
@@ -117,7 +122,7 @@
   .ohours span { position: absolute; transform: translateX(-50%); }
   .ohours span:first-child { transform: none; } .ohours span:last-child { transform: translateX(-100%); }
   .oday { font-weight: 600; font-size: 15px; margin-top: 12px; }
-  .onf { font-weight: 700; font-size: 14px; }
+  .onf { font-weight: 700; font-size: inherit; }
   .otext { font-size: 14px; margin: 4px 0 2px; }
   .ofoot { font-size: 12.5px; color: var(--label); margin: 10px 0 0; line-height: 1.4; }
   /* блок «Оголошення» — лише для власника */
@@ -181,7 +186,7 @@
     </div>
   </details>
 
-  <footer id="foot"><span class="ver" id="ver">Версія сторінки 1.14.0 (11.12.2026)</span><br>Дані з метеостанції дачі. Знімок оновлюється приблизно раз на 15 хвилин.</footer>
+  <footer id="foot"><span class="ver" id="ver">Версія сторінки 1.15.0 (14.12.2026)</span><br>Дані з метеостанції дачі. Знімок оновлюється приблизно раз на 15 хвилин.</footer>
 </main>
 <div class="tip" id="tip"></div>
 
@@ -191,7 +196,7 @@
 const API_URL = "https://script.google.com/macros/s/AKfycbzxymDp66D5HwsPivSfKU3FBc0a0pQXMEWknC-slrBHMl7hldZNi4Ajw_k9l3aT8aKhVg/exec";
 
 // Версія сторінки (показується внизу; допомагає зрозуміти, чи завантажилась нова версія після оновлення на GitHub).
-const PAGE_VERSION = "1.14.0 (11.12.2026)";
+const PAGE_VERSION = "1.15.0 (14.12.2026)";
 const verEl = document.getElementById("ver"); if (verEl) verEl.textContent = "Версія сторінки " + PAGE_VERSION;
 
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -283,6 +288,7 @@ async function load() {
   try {
     const j = await api("", { method: "POST", body: JSON.stringify({ action: "history", hours: reqH, initData: (tg && tg.initData) || "" }) });
     if (my !== loadSeq) return;     // за цей час натиснули ще раз — ця відповідь уже не потрібна
+    if (j && j.pending) return;     // сервіс просить чекати: лишаємо «Завантаження…» без повідомлень
     if (!j.ok) throw new Error(j.error || "api");
     locked = false;
     $("send").hidden = false; $("daynav").hidden = false;
@@ -324,6 +330,7 @@ async function loadOutages() {
   if (outLoaded) return;
   try {
     const j = await api("", { method: "POST", body: JSON.stringify({ action: "outages", initData: (tg && tg.initData) || "" }) });
+    if (j && j.pending) return;
     if (!j.ok && j.error !== "unavailable") return;     // доступ закрито тощо — блок просто не показуємо
     outLoaded = !!j.ok;
     renderOutages(j);
@@ -377,7 +384,7 @@ function renderOutages(j) {
   dates.forEach((d) => {
     const fact = (j.days || {})[d.iso], poss = (j.possible || {})[d.iso];
     const title = document.createElement("div"); title.className = "oday"; title.textContent = d.label;
-    if (!fact) { const nf = document.createElement("b"); nf.className = "onf"; nf.textContent = " · Графік НЕ застосовується"; title.appendChild(nf); }
+    if (!fact) { const nf = document.createElement("b"); nf.className = "onf"; nf.textContent = " · Прогноз. Графік ще НЕ опубліковано"; title.appendChild(nf); }
     wrap.appendChild(title);
     const codes = fact || poss;
     if (codes) { wrap.appendChild(outStrip(codes, d.today)); const h = document.createElement("div"); h.className = "ohours"; for (let x = 0; x <= 24; x += 3) { const sp = document.createElement("span"); sp.textContent = pad(x); sp.style.left = (x / 24 * 100) + "%"; h.appendChild(sp); } wrap.appendChild(h); }
@@ -721,9 +728,6 @@ function updateButton() {
   const ready = API_URL && API_URL.indexOf("PASTE_") !== 0;
   b.disabled = !(inTg && ready) || locked;
   if (!inTg) setNote("Щоб отримати погоду в чат, відкрийте цю сторінку з Telegram. Якщо ви вже в Telegram, а кнопка недоступна — Telegram не передав дані користувача (діагностика: initData порожній).", "");
-  else if (!locked && !$("note").textContent) setNote(showName
-    ? ""
-    : "", "");
 }
 
 // sendRequest(retry): надсилає запит у Apps Script (action=send) з підписаними даними Telegram (initData);
